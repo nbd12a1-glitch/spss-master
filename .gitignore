@@ -1,0 +1,25 @@
+# 1. BẢO MẬT (Quan trọng nhất)
+.streamlit/secrets.toml
+.env
+*.pem
+
+# 2. Môi trường ảo Python (Virtual Environments)
+venv/
+.venv/
+env/
+.env/
+
+# 3. Cache & Rác của Python (Sinh ra trong quá trình chạy code)
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# 4. Rác của Hệ điều hành (Mac & Windows)
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 5. Các file dữ liệu sinh ra (Tùy chọn: Nếu bạn không muốn đẩy data lên Github)
+*.csv
+*.xlsx
