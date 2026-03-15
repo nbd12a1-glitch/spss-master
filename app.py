@@ -167,30 +167,88 @@ if check_password():
         # Tabs hiển thị gọn gàng hơn
         t1, t2, t3, t4, t5, t6 = st.tabs(["🗄️ Dữ liệu", "📊 Alpha", "🌀 EFA", "📈 Pearson", "🎯 Hồi Quy", "⚖️ Khác biệt"])
         
-        with t1:
-            col_dl1, col_dl2 = st.columns([1, 4])
-            with col_dl1:
-                st.metric("Tổng số mẫu", st.session_state["n_samples"])
-                csv = df_final.to_csv(index=False).encode("utf-8")
-                st.download_button("📥 TẢI FILE CSV", csv, "SPSS_Data.csv", "text/csv", use_container_width=True)
-            with col_dl2:
-                st.dataframe(df_final, height=300, use_container_width=True)
-
-        with t2:
-            st.dataframe(actual_results["alpha_table"], use_container_width=True)
-
         with t3:
-            # (Bạn giữ nguyên đoạn code hiển thị EFA của bạn ở đây)
-            st.write("EFA Data here...") 
+            st.markdown("### 🌀 Phân Tích Nhân Tố Khám Phá (EFA)")
+            col_efa1, col_efa2 = st.columns(2)
+
+            with col_efa1:
+                st.info("#### 🟢 Nhóm Biến Độc Lập (IV)")
+                efa_iv = actual_results["efa_iv"]
+                st.markdown(f"""
+                - **Hệ số KMO:** `{efa_iv['KMO']}` *(Kỳ vọng > 0.5)*
+                - **Sig Bartlett:** `{efa_iv['Bartlett Sig.']}` *(Kỳ vọng < 0.05)*
+                - **Số nhân tố trích:** `{efa_iv['Số nhân tố (Eigen > 1)']}` nhân tố 
+                - **Tổng phương sai trích (TVE):** `{efa_iv['TVE (%)']}%` *(Kỳ vọng > 50%)*
+                - **Loading Min:** `{efa_iv['Loading Min']}`
+                """)
+
+            with col_efa2:
+                st.info("#### 🔵 Nhóm Biến Phụ Thuộc (DV)")
+                efa_dv = actual_results["efa_dv"]
+                st.markdown(f"""
+                - **Hệ số KMO:** `{efa_dv['KMO']}` *(Kỳ vọng > 0.5)*
+                - **Sig Bartlett:** `{efa_dv['Bartlett Sig.']}` *(Kỳ vọng < 0.05)*
+                - **Số nhân tố trích:** `{efa_dv['Số nhân tố (Eigen > 1)']}` nhân tố
+                - **Tổng phương sai trích (TVE):** `{efa_dv['TVE (%)']}%` *(Kỳ vọng > 50%)*
+                - **Loading Min:** `{efa_dv['Loading Min']}`
+                """)
 
         with t4:
-            # (Bạn giữ nguyên đoạn code hiển thị Pearson của bạn ở đây)
-            st.write("Pearson Data here...")
+            st.markdown("### 📈 Phân Tích Tương Quan Pearson")
+            full_config = {**iv_configs, **dv_configs}
+            df_factors = compute_mean_factors(st.session_state["df_likert"], full_config, st.session_state["bad_items_list"])
+            corr_matrix, sig_matrix = run_pearson_analysis(df_factors)
+
+            col_p1, col_p2 = st.columns(2)
+            with col_p1:
+                st.markdown("**1. Ma trận Tương quan (Pearson r)**")
+                st.dataframe(corr_matrix, use_container_width=True)
+            with col_p2:
+                st.markdown("**2. Ma trận P-value (Sig. 2-tailed)**")
+                st.dataframe(
+                    sig_matrix.style.map(lambda x: "color: #4CAF50; font-weight: bold" if x < 0.05 else "color: #F44336"),
+                    use_container_width=True
+                )
 
         with t5:
-            # (Bạn giữ nguyên đoạn code hiển thị Regression của bạn ở đây)
-            st.write("Regression Data here...")
+            st.markdown("### 🎯 Phân Tích Hồi Quy Đa Biến (Multiple Regression)")
+            full_config = {**iv_configs, **dv_configs}
+            df_factors = compute_mean_factors(st.session_state["df_likert"], full_config, st.session_state["bad_items_list"])
+            
+            iv_names = list(iv_configs.keys())
+            dv_name = list(dv_configs.keys())[0]
 
+            model_sum, anova, coeffs, plots_data = run_regression_analysis(df_factors, iv_names, dv_name)
+
+            col_r1, col_r2 = st.columns([1, 1.5])
+            with col_r1:
+                st.markdown("#### 📌 Bảng Model Summary")
+                st.dataframe(model_sum, use_container_width=True)
+                st.markdown("#### 📌 Bảng ANOVA")
+                st.dataframe(anova.style.format(na_rep=""), use_container_width=True)
+            with col_r2:
+                st.markdown("#### 📌 Bảng Coefficients")
+                st.dataframe(coeffs.style.format(na_rep=""), use_container_width=True)
+
+            st.markdown("---")
+            st.markdown("#### 📌 Đồ Thị Kiểm Định Giả Định Hồi Quy")
+            fig, axes = plt.subplots(1, 3, figsize=(18, 5))
+
+            sns.histplot(plots_data["std_residuals"], kde=True, ax=axes[0], color="royalblue")
+            axes[0].set_title("Histogram")
+            axes[0].set_xlabel("Regression Standardized Residual")
+
+            stats.probplot(plots_data["std_residuals"], dist="norm", plot=axes[1])
+            axes[1].set_title("Normal P-P Plot")
+
+            sns.scatterplot(x=plots_data["std_predicted"], y=plots_data["std_residuals"], ax=axes[2], color="royalblue")
+            axes[2].axhline(0, color="red", linestyle="--")
+            axes[2].set_title("Scatterplot")
+            axes[2].set_xlabel("Standardized Predicted Value")
+            axes[2].set_ylabel("Standardized Residual")
+
+            plt.tight_layout()
+            st.pyplot(fig)
         with t6:
             if st.session_state["demo_configs"]:
                 diff_table = run_difference_tests(df_final, dv_configs, st.session_state["demo_configs"])
